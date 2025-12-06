@@ -9,89 +9,77 @@ datasource db {
 
 enum Role {
   PLAYER
-  HOST
   ADMIN
 }
 
 enum SessionStatus {
-  PLANNED
-  FULL
-  CANCELED
+  OPEN
+  CLOSED
+  CANCELLED
   FINISHED
 }
 
-enum ParticipationStatus {
+enum ParticipantStatus {
   PENDING
-  ACCEPTED
-  WAITLIST
+  WAITING
+  APPROVED
   REJECTED
+  CANCELLED
+  NO_SHOW
 }
 
 model User {
-  id       String @id @default(uuid())
-  email    String @unique
-  password String
-
-  firstName   String
-  lastName    String?
-  displayName String?
-  avatarUrl   String?
-
-  role Role @default(PLAYER)
-
-  // Relations
-  hostedSessions GameSession[]   @relation("HostedSessions") // Sessions - where user is a host
-  participations Participation[] // Sessions - where user is player
-
+  id              String            @id @default(uuid())
+  email           String            @unique
+  password        String
+  firstName       String
+  lastName        String?
+  displayName     String?
+  avatarUrl       String?
+  role            Role              @default(PLAYER)
+  hostedSessions  GameSession[]     @relation("HostedSessions") // Sessions - where user is a host
+  participations  GameParticipant[] // Sessions - where user is player
   emailVerifiedAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 }
 
 model Game {
-  id          Int     @id @default(autoincrement())
+  id          Int           @id @default(autoincrement())
   title       String
   description String
   genre       String?
   imageUrl    String?
-
-  session GameSession[] // One game has many sessions
+  session     GameSession[] // One game has many sessions
 }
 
 model GameSession {
-  id String @id @default(uuid())
-
-  host   User   @relation("HostedSessions", fields: [hostId], references: [id])
-  hostId String
-
-  game   Game @relation(fields: [gameId], references: [id])
-  gameId Int
-
-  title       String? // Опционально, если хотят назвать "Пятничная катка", иначе берем название Игры
-  description String?
-
-  location    String
-  scheduledAt DateTime
-  status      SessionStatus @default(PLANNED)
-
-  maxPlayers Int
-  players    Participation[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String            @id @default(uuid())
+  host         User              @relation("HostedSessions", fields: [hostId], references: [id])
+  hostId       String
+  game         Game              @relation(fields: [gameId], references: [id])
+  gameId       Int
+  title        String? // Опционально, если хотят назвать "Пятничная катка", иначе берем название Игры
+  description  String?
+  location     String
+  scheduledAt  DateTime
+  status       SessionStatus     @default(OPEN)
+  minPlayers   Int
+  maxPlayers   Int
+  participants GameParticipant[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
 }
 
 // Таблица M-to-M (Многие ко многим)
 // Связывает Игрока и Сессию + хранит состояние заявки
-model Participation {
-  userId String
-  user   User   @relation(fields: [userId], references: [id])
-
+model GameParticipant {
+  userId    String
+  user      User              @relation(fields: [userId], references: [id])
   sessionId String
-  session   GameSession @relation(fields: [sessionId], references: [id])
-
-  status   ParticipationStatus @default(PENDING)
-  joinedAt DateTime            @default(now())
+  session   GameSession       @relation(fields: [sessionId], references: [id])
+  status    ParticipantStatus @default(PENDING)
+  joinedAt  DateTime          @default(now())
 
   @@id([userId, sessionId]) // Составной ключ: юзер не может записаться дважды на одну сессию
 }
